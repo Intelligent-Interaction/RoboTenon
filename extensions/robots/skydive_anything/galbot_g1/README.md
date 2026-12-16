@@ -1,4 +1,4 @@
-# Galbot G1 extension for RoboTenon
+# Galbot G1 extension for RoboTenon [readme中操作流程适用于其他本体]
 
 把 Galbot G1 接进 [RoboTenon](https://github.com/Intelligent-Interaction/RoboTenon) 的站点扩展。
 提供两样东西：**Body**（执行动作）和 **EnvironmentAdapter**（提供观测）。不修改 RoboTenon 主仓库任何代码。
