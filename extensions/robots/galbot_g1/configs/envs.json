@@ -1,0 +1,16 @@
+{
+  "config_version": 1,
+  "plugin_environments": ["galbot_g1.env"],
+  "environments": [
+    {
+      "id": "galbot_g1",
+      "name": "galbot-g1-env",
+      "version": "0.1.0",
+      "params": {
+        "endpoint": "192.168.1.88",
+        "io_kind": "sdk",
+        "cameras": true
+      }
+    }
+  ]
+}

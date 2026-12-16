@@ -1,0 +1,39 @@
+{
+  "_comment": [
+    "模板，不是可直接运行的成品图。",
+    "plan 节点需要替换成你自己的策略 Module（VLA / 脚本 / 交互），",
+    "或者删掉 plan 让外部直接调用 body.execute。",
+    "节点字段与图结构以 RoboTenon docs/workflow.md 为准；",
+    "本文件只演示最小 执行 -> 观测 -> 判定 环路。"
+  ],
+  "id": "galbot_g1_loop",
+  "nodes": [
+    {
+      "id": "plan",
+      "type": "module",
+      "module": "your-policy",
+      "next": [{ "node": "body_execute" }]
+    },
+    {
+      "id": "body_execute",
+      "type": "system",
+      "operation": "body.execute",
+      "predecessors": ["plan"],
+      "next": [{ "node": "observe" }]
+    },
+    {
+      "id": "observe",
+      "type": "system",
+      "operation": "env.observe",
+      "predecessors": ["body_execute"],
+      "next": [{ "node": "judge" }]
+    },
+    {
+      "id": "judge",
+      "type": "module",
+      "module": "your-evaluator",
+      "predecessors": ["observe"],
+      "next": [{ "node": "plan" }]
+    }
+  ]
+}
