@@ -1,0 +1,17 @@
+{
+  "config_version": 1,
+  "plugin_bodies": ["galbot_g1.body"],
+  "bodies": [
+    {
+      "id": "body_g1",
+      "name": "galbot-g1",
+      "kind": "robot",
+      "params": {
+        "endpoint": "192.168.1.88",
+        "urdf_path": "/data/galbot/config/galbot_description/galbot_one_golf_description/galbot_one_golf_cali_user.urdf",
+        "period_s": 1.0,
+        "cameras": true
+      }
+    }
+  ]
+}

@@ -13,6 +13,7 @@ dist/
 .env
 extensions/*
 !extensions/benchmarks/
+!extensions/robots/
 extensions/benchmarks/*/build/
 extensions/benchmarks/*/dist/
 extensions/benchmarks/*/src/*.egg-info/

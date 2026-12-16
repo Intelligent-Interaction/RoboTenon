@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "robotenon-galbot-g1"
+version = "0.1.0"
+description = "RoboTenon site extension for the Galbot G1: Body driver, Environment adapter, action schema"
+readme = "README.md"
+# The package itself stays 3.8-compatible so the same code can run inside the
+# robot's own interpreter when the Body is hosted as a separate process.
+# RoboTenon itself needs 3.10 or newer.
+requires-python = ">=3.8"
+dependencies = ["numpy>=1.23"]
+
+[project.optional-dependencies]
+# galbot_sdk is shipped by the robot image, not from PyPI.
+robot = []
+
+[tool.setuptools]
+packages = ["galbot_g1"]
