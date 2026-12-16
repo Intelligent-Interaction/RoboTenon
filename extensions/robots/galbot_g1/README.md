@@ -33,6 +33,15 @@ extensions/robots/galbot_g1/
 ├── skills/
 │   ├── g1-console/SKILL.md        维护者文档：架构、部署、参数、故障处理
 │   └── g1-console-user/SKILL.md   操作者文档：页面怎么用、按钮含义
+├── console/                      网页控制台（上游仓库在这个子目录；本地版对应仓库根目录）
+│   ├── server.py                 HTTP 服务、逆解、按压生命周期、相机线程
+│   ├── hold.py / jog.py          运动原语与末端指令校验
+│   ├── app.js / index.html       页面逻辑与样式，无构建步骤
+│   ├── test_actions.py           动作通道单测，Mock 掉 SDK
+│   ├── g1-web.service            user 级 systemd 单元
+│   └── docs/
+│       ├── mock_server.py        本地预览（合成数据）
+│       └── assets/               README 截图
 └── tests/
     ├── test_galbot_g1.py         16 项，无需硬件、无需框架
     └── test_cli.py               6 项，CLI 与 HTTP 接口
@@ -61,17 +70,81 @@ right gripper width       0.0200    0.0200 m  PASS
 它有真实的正运动学和非平行关节轴，所以雅可比是满秩的，旋转轴走的是和真机完全相同的求解路径。
 **它不是物理仿真**，只用来验证「动作 → 雅可比 → 分段 → 观测」这条链没断。
 
-## 2. 不装框架，直接跑（CLI）
+## 2. 不装 RoboTenon 怎么用
 
-这一节完全不涉及 RoboTenon：**只装了 `numpy` 就能用**。适合手动摆位、验证运动学、
-以及把 G1 挂到自己的脚本或别的框架上。
+两条路，按你要不要网页选：
+
+| 路线 | 入口 | 适合 |
+|---|---|---|
+| 网页控制台 | 部署控制台源码（上游仓库在 `console/`，本地即仓库根目录那套文件），浏览器开 `http://192.168.1.88:8088/` | 手动摆位、演示、现场排查 |
+| CLI / JSON 服务 | `python -m galbot_g1 status / smoke / serve` | 脚本、别的框架、自动化 |
+
+两者共用同一套运动学（`hold.py` 与 `galbot_g1/kin.py` 同源），
+但**同一台机器人同时只能跑一个**——SDK 只允许一条连接。
+
+![操控台整页](console/docs/assets/console-laptop.png)
+
+### 2.1 路线一：网页控制台（部署 + 打开）
+
+网页前端不在 Python 包里，是控制台目录（上游仓库为 `console/`）下的静态文件加一个 3.8 的 HTTP 服务：
+
+| 文件 | 作用 |
+|---|---|
+| `console/server.py` | 8088 端口服务：状态聚合、雅可比逆解、按压生命周期、三路相机、夹爪 |
+| `console/hold.py` / `console/jog.py` | 运动原语（末端 / 关节 / 底盘）与末端指令校验 |
+| `console/app.js` / `console/index.html` | 页面全部逻辑与样式，无构建步骤 |
+| `console/g1-web.service` | user 级 systemd 单元，`Restart=always` |
+| `console/docs/mock_server.py` | 本地预览服务（合成数据，不会动） |
+| `console/README.md` | 完整操作说明、按钮速查、故障对照 |
+
+部署到机器人（源码在本仓库，运行目录是机器人上的 `~/g1-web/`）：
+
+```bash
+# 1. 拷代码
+scp -o BatchMode=yes console/server.py console/hold.py console/jog.py \
+    console/app.js console/index.html console/test_actions.py \
+    galbot@192.168.1.88:~/g1-web/
+
+# 2. 机器人侧先自测，再重启服务
+ssh -o BatchMode=yes galbot@192.168.1.88 \
+    'cd ~/g1-web && python3 -m unittest test_actions 2>&1 | tail -3 \
+     && systemctl --user restart g1-web && sleep 3 && systemctl --user is-active g1-web'
+
+# 3. 确认服务在跑
+curl -s -H 'Host: 192.168.1.88:8088' http://192.168.1.88:8088/state | head -c 200
+```
+
+机器上还没有服务时，先装一次：
+
+```bash
+scp -o BatchMode=yes console/g1-web.service galbot@192.168.1.88:~/g1-web/
+ssh -o BatchMode=yes galbot@192.168.1.88 \
+  'mkdir -p ~/.config/systemd/user && cp ~/g1-web/g1-web.service ~/.config/systemd/user/ \
+   && systemctl --user daemon-reload && systemctl --user enable --now g1-web'
+```
+
+**打开网页：`http://192.168.1.88:8088/`**（顶栏出现「● 已连接」、三路画面有图即可操作）
+
+- 服务端只放行来源 `192.168.1.99`，同时核对 `Host` 与 `Origin`；换电脑要改 `console/server.py` 顶部的 `CLIENT` 常量。
+- 机器人自带 `python3`（3.8）加 `numpy` 就能跑，SDK 由 `setup_galbo_env.sh` 提供，不要引入新依赖。
+- 按住即动、松开即停：没有解锁流程，`Esc`、移出按钮、失焦都会立刻停，「■ 停止」优先于一切按压。
+- 服务是 user 级（`systemctl --user`），不要用 `sudo systemctl` 管它。
+- 想先离线看界面：`python3 console/docs/mock_server.py --port 8123` 然后开 `http://127.0.0.1:8123/`。
+
+![左侧控制列](console/docs/assets/console-controls.png)
+
+![三路画面与读数](console/docs/assets/console-views.png)
+
+### 2.2 路线二：CLI / JSON 服务
+
+只装了 `numpy` 就能用，适合脚本、自动化，或把 G1 挂到别的框架上。
 
 ```bash
 cd extensions/robots/galbot_g1
 python -m pip install -e .        # 得到 galbot-g1 命令；不装也能用 python -m galbot_g1
 ```
 
-### 2.1 三个子命令
+三个子命令：
 
 | 命令 | 作用 |
 |---|---|
@@ -88,7 +161,7 @@ galbot-g1 smoke --endpoint 192.168.1.88        # 在机器人上做真机核对
 galbot-g1 serve --host 0.0.0.0 --port 8090     # 默认只绑 127.0.0.1:8090
 ```
 
-### 2.2 serve 的接口
+### 2.3 serve 的接口
 
 | 方法 | 路径 | 说明 |
 |---|---|---|

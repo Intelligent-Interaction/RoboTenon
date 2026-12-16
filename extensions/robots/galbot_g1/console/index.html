@@ -1,0 +1,119 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sim Robot · 操控台</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#eff2f5;color:#192a38;font:14px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;overflow:hidden}
+button,input{font:inherit}
+button{cursor:pointer;color:inherit;border:1px solid #dce2e7;border-radius:9px;background:white;padding:8px 12px;font-weight:550}
+button:hover{background:#edf6f6;border-color:#75afae}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.5;cursor:default}
+.row,footer{display:flex;align-items:center;gap:8px}
+h1{font-size:17px;letter-spacing:-.6px;margin:0}
+h2{margin:0;font-size:15px}
+h3{margin:0;font-size:14px}
+.push{margin-left:auto}
+.logo{background:#0b817c;border-radius:10px;padding:6px;color:white;display:flex}
+.ok{color:#07776c;background:#e4f6f1;padding:5px 10px;border-radius:20px;font-size:12px}
+.muted,small{color:#657786;font-size:12px}
+.mono,output,b{font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.bad{color:#bc3434}
+.stop,.stop:hover{background:#c53741;color:white;border-color:#bd303a}
+.stop:hover{background:#aa2631}
+.tiny{padding:5px 9px;font-size:12px}
+header{display:flex;align-items:center;gap:8px;height:52px;padding:0 12px;background:#fff;border-bottom:1px solid #dce2e7;position:sticky;top:0;z-index:3}
+#speed{width:clamp(70px,8vw,140px);margin:0;padding:0;accent-color:#087a72}
+#rate{color:#0b625e;font-weight:700;font-size:12px;min-width:56px}
+#mode{padding:5px 8px;border-radius:6px;font-weight:650;font-size:12px}
+#mode.armed{color:white;background:#0b817c}
+#mode.locked{color:#54636f;background:#e9eef2}
+main{height:calc(100vh - 52px);padding:9px;display:grid;grid-template-columns:clamp(236px,16.4vw,340px) minmax(0,1fr) clamp(236px,16.4vw,340px);gap:9px;overflow:hidden}
+#panel{display:contents}
+.side{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;scrollbar-width:thin}
+article,.readout{background:#fff;border:1px solid #dbe3e8;border-radius:12px;padding:9px;min-width:0}
+article.armL{border-top:3px solid #118580;background:#f6fbfa}
+article.armR{border-top:3px solid #426db7;background:#f7f9fd}
+article.armL h3{color:#006962}
+article.armR h3{color:#315c9d}
+article.mini h3{font-size:13px;color:#3f5766;margin-bottom:5px}
+.axes{display:grid;gap:4px}
+.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;align-items:center;margin-top:6px}
+.pad span{text-align:center;font:11px monospace;color:#657786}
+.pad button{font-size:14px;font-weight:600;color:#17323f;padding:0;height:clamp(30px,4vh,44px);border-radius:8px;white-space:nowrap;box-shadow:0 1px 2px #243f5210;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad button:hover:enabled{border-color:#118580;background:#daefea}
+article.armR .pad button:hover:enabled{border-color:#426db7;background:#deebff}
+.grip{display:flex;align-items:center;gap:5px;margin:6px 0 4px;font-size:11px;color:#607381}
+.grip input{width:auto;flex:1;min-width:26px;margin:0;padding:0;accent-color:#087a72}
+.grip button{flex:0 0 auto;font-size:12px;font-weight:600;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.grip output{min-width:44px;text-align:right;color:#283f4e;font-size:12px}
+article.armR .grip input{accent-color:#426db7}
+.coords{display:flex;align-items:center;justify-content:space-between;color:#607381;font-size:11px;margin:5px 0}
+.coords b{font-size:13px;margin:0;color:#1c3445}
+.extra{display:grid;gap:4px;border-top:1px solid #dce5e8;padding-top:6px;margin-top:6px}
+.axis{display:flex;align-items:center;gap:5px;font-size:12px;color:#3f5a6a}
+.axis>div:first-child{flex:0 0 34px;white-space:nowrap;font-weight:650;letter-spacing:.2px}
+.axis>div:last-child{flex:1;display:flex;gap:4px;min-width:0}
+.axis button{flex:1;min-width:0;min-height:30px;padding:0 2px;font-size:13px;font-weight:600;color:#17323f;background:#fff;border-radius:6px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.axis button.pressed,.axis button.pressed:hover,.pad button.pressed,.pad button.pressed:hover{background:#086f6c;color:white;border-color:#086f6c}
+article.armR .axis button.pressed{background:#315c9d;border-color:#315c9d}
+.stage{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px;min-height:0;min-width:0}
+.views{display:contents}
+figure{margin:0;position:relative;background:#0b141b;border-radius:12px;overflow:hidden;min-height:0;min-width:0;cursor:zoom-in}figure:fullscreen{border-radius:0;background:#000;cursor:zoom-out}figure:fullscreen img{object-fit:contain}
+img{width:100%;height:100%;object-fit:contain;display:block}
+figcaption,.tag{position:absolute;left:9px;top:9px;font-size:12px;color:white;background:#0d1c29c9;padding:5px 8px;border-radius:7px}
+.tag{left:auto;right:9px;font:11px monospace}
+.readout{overflow:auto;display:flex;flex-direction:column;gap:4px}
+.status{display:flex;align-items:center;gap:8px;font-size:12px}
+#fault{background:#fff1df;color:#883c11;padding:5px 8px;font-size:12px;line-height:1.4;border-radius:7px;margin:2px 0}
+#metrics{display:grid;grid-template-columns:2fr 3fr;gap:0 6px}
+.metric{display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr));align-items:center;font-size:11px;padding:3px 0}
+.metric:nth-child(odd){background:#f6f8fa;border-radius:6px}
+.metric strong{text-align:center;font-size:11px}
+.metric span{text-align:center;font-size:10px;color:#677989}
+.metric output{display:block;font-size:12px;color:#1c3445;margin-top:1px}
+.metric:nth-child(4){grid-template-columns:34px repeat(2,1fr)}
+.metric:nth-child(5){grid-template-columns:34px repeat(3,1fr)}
+.metric:nth-child(-n+3){grid-column:1/-1}
+.offline #metrics,.offline .coords{opacity:.38}
+#log{background:#edf7f6;color:#126c66;border-radius:9px;padding:8px 10px;line-height:1.5;font-size:12px;margin-top:6px;min-height:34px}
+#log.warn{background:#fff2e8;color:#a54316}
+details{border:0}
+summary{cursor:pointer;font-size:12px;color:#617584;padding:6px 0 0}
+#records{max-height:26vh;overflow:auto;font-size:12px;margin:4px 0 0}
+#records p{margin:3px 0;color:#5c7080}
+@media(max-width:1240px){
+ #fps,#robotMode{display:none}
+}
+@media(max-width:1100px){
+ body{overflow:auto}
+ header{height:auto;min-height:50px;flex-wrap:wrap;padding:6px 10px}
+ main{height:auto;grid-template-columns:1fr;overflow:visible;padding:8px}
+ .stage{grid-template-rows:repeat(2,minmax(150px,34vw));order:-1}
+ .side{display:grid;grid-template-columns:1fr 1fr;align-items:start;overflow:visible}
+ .readout{min-height:150px}
+}
+@media(max-width:680px){
+ .stage{grid-template-columns:1fr;grid-template-rows:repeat(4,minmax(150px,46vw))}
+ .side{grid-template-columns:1fr}
+ .logo,h1{display:none}
+ .axis>div:first-child{flex-basis:36px}
+}
+</style>
+<header>
+<div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="15" rx="5"/><path d="M12 2v4M8 11v5m8-5v5"/></svg></div>
+<h1>Sim Robot</h1><span id="robotMode" class="muted">仿真模式</span><span id="online" class="ok">连接中</span><span id="fps" class="mono muted"></span>
+<span class="push mono" id="bat"></span>
+<button class="tiny" id="eye">头部 · 左目 ⇄</button>
+<label for="speed" id="speedTitle" class="muted">速度</label><input id="speed" type="range" min="0" max="1000" step="1" value="0"><output id="rate">0.5 mm/s</output>
+<span id="mode" class="armed">就绪</span><button class="stop" id="stop">■　停止</button>
+</header>
+<main><div id="panel">
+<aside class="side"><div id="leftPanel"></div></aside>
+<section class="stage"><div class="views"></div>
+<div class="readout"><div class="status"><strong>仿真状态</strong><small>关节角度 / 底盘里程计 (m)</small><small id="base" class="push"></small></div>
+<p id="fault" hidden></p><div id="metrics"></div></div>
+</section>
+<aside class="side"><div id="rightPanel"></div><article><div class="row"><h3>操作记录</h3></div><div id="log" class="notice" role="status">正在连接仿真…</div><details><summary>本页操作记录</summary><div id="records"></div></details></article></aside>
+</div></main>
+<script src="/app.js"></script></html>

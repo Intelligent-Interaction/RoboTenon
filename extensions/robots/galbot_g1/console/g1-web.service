@@ -1,0 +1,12 @@
+[Unit]
+Description=Galbot G1 local web console
+StartLimitIntervalSec=0
+[Service]
+WorkingDirectory=%h/g1-web
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/bin/bash -c 'source /home/galbot/setup_galbo_env.sh && exec /usr/bin/python3 -u server.py'
+Restart=always
+RestartSec=8
+TimeoutStopSec=6
+[Install]
+WantedBy=default.target
