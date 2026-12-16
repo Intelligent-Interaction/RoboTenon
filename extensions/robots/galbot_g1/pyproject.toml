@@ -17,5 +17,8 @@ dependencies = ["numpy>=1.23"]
 # galbot_sdk is shipped by the robot image, not from PyPI.
 robot = []
 
+[project.scripts]
+galbot-g1 = "galbot_g1.cli:main"
+
 [tool.setuptools]
 packages = ["galbot_g1"]
