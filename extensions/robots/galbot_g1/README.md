@@ -355,16 +355,23 @@ asyncio.run(main())
 
 ## 12. 随包文档（skills）
 
-`skills/` 下有两份给 AI 助手/人看的作业文档，内容和本扩展一起交付：
+两份给 AI 助手/人看的作业文档，和本扩展一起提交：
 
 | 文件 | 面向 | 内容 |
 |---|---|---|
 | `skills/g1-console/SKILL.md` | 维护者 | 架构与拓扑、部署与回归脚本、运动参数、平台故障（`ABNORMAL_MODE`、相机掉线）处理 |
+| `skills/g1-console/scripts/probe.sh` | 维护者 | 单次按压探针：按住 N 个 pulse 再松开，打印前后读数差 |
 | `skills/g1-console-user/SKILL.md` | 操作者 | 页面怎么用、每个按钮的含义、速度与按压模型、读数怎么看、按了不动先查什么 |
 
-两份文档里出现的 `<控制台源码目录>` / `<工作目录>` 指随 `g1-web-console.zip` 交付的那套控制台源码
-（`app.js` / `index.html` / `server.py` / `hold.py` / `jog.py`），**不在本仓库内**，按你的实际部署位置替换即可。
-机器人端路径 `~/g1-web/` 是控制台在机器人上的运行目录，可以直接照用。
+文档里的 `<控制台源码目录>` / `<工作目录>` 指控制台源码所在目录，本仓库里就是 `console/`，
+随 `g1-web-console.zip` 交付的版本里是解包后的根目录。机器人端 `~/g1-web/` 是运行目录，可以直接照用。
+
+同一份内容在两处布局不同，改文件时注意同步：
+
+| | 本仓库 | 压缩包 |
+|---|---|---|
+| 控制台源码 | `extensions/robots/galbot_g1/console/` | `skydive/` 根目录 |
+| skills | `extensions/robots/galbot_g1/skills/` | `skydive/.trae/skills/` |
 
 ## 13. 许可
 
