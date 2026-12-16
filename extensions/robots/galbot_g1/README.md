@@ -6,6 +6,9 @@
 这份代码来自一个已经跑通的单屏操控台（按压式 web 控制台）。运动学、限位、分段下发、停止链路都是实测过的，
 这里只是把它的**运动内核**换成框架的接口形状，算法本身没有重写。
 
+**不装 RoboTenon 也能用**：`galbot_g1` 包不 import 框架，自带 `status` / `smoke` / `serve`
+三个命令，只要 `numpy` 就能直接驱动机器人，见第 2 节。
+
 ## 目录
 
 ```
@@ -20,20 +23,26 @@ extensions/robots/galbot_g1/
 │   ├── driver.py                 运动原语：execute / stop / health / close
 │   ├── body.py                   @register_body("galbot-g1" / "galbot-g1-fake")
 │   ├── env.py                    @register_environment("galbot-g1-env")
+│   ├── cli.py                    独立入口：status / smoke / serve
+│   ├── __main__.py               python -m galbot_g1
 │   └── smoke.py                  不依赖框架的干跑脚本
 ├── configs/
 │   ├── bodies.json               Body 配置（可直接被框架读取）
 │   ├── envs.json                 Environment 配置
 │   └── graph.template.json       最小执行-观测环路模板，需替换策略节点
+├── skills/
+│   ├── g1-console/SKILL.md        维护者文档：架构、部署、参数、故障处理
+│   └── g1-console-user/SKILL.md   操作者文档：页面怎么用、按钮含义
 └── tests/
-    └── test_galbot_g1.py         16 项，无需硬件、无需框架
+    ├── test_galbot_g1.py         16 项，无需硬件、无需框架
+    └── test_cli.py               6 项，CLI 与 HTTP 接口
 ```
 
 ## 1. 先跑最小验证（不需要框架，不需要硬件）
 
 ```bash
 cd extensions/robots/galbot_g1
-python -m unittest discover -s tests -v     # 16 项
+python -m unittest discover -s tests -v     # 22 项
 python -m galbot_g1.smoke --fake            # 5 项检查
 ```
 
@@ -52,7 +61,55 @@ right gripper width       0.0200    0.0200 m  PASS
 它有真实的正运动学和非平行关节轴，所以雅可比是满秩的，旋转轴走的是和真机完全相同的求解路径。
 **它不是物理仿真**，只用来验证「动作 → 雅可比 → 分段 → 观测」这条链没断。
 
-## 2. Action 规范
+## 2. 不装框架，直接跑（CLI）
+
+这一节完全不涉及 RoboTenon：**只装了 `numpy` 就能用**。适合手动摆位、验证运动学、
+以及把 G1 挂到自己的脚本或别的框架上。
+
+```bash
+cd extensions/robots/galbot_g1
+python -m pip install -e .        # 得到 galbot-g1 命令；不装也能用 python -m galbot_g1
+```
+
+### 2.1 三个子命令
+
+| 命令 | 作用 |
+|---|---|
+| `galbot-g1 status` | 打印一次完整观测（四组关节角、末端位姿、夹爪、相机、模式），JSON |
+| `galbot-g1 smoke` | 依次执行五个原语并核对结果，退出码 0 表示全过 |
+| `galbot-g1 serve` | 起 HTTP 服务，把 execute / stop / snapshot 暴露成 JSON 接口 |
+
+公共参数：`--fake`（假机器人，不需要硬件）、`--endpoint`（机器人地址，仅记录用途）、
+`--urdf`（覆盖 URDF 路径）、`--period`（单段时长，默认 1.0 s）、`--no-cameras`。
+
+```bash
+galbot-g1 status --fake                        # 先在本地看数据结构
+galbot-g1 smoke --endpoint 192.168.1.88        # 在机器人上做真机核对
+galbot-g1 serve --host 0.0.0.0 --port 8090     # 默认只绑 127.0.0.1:8090
+```
+
+### 2.2 serve 的接口
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/health` | `{"ready", "degraded", "message"}` |
+| GET | `/state` | `{"mode", "health", "snapshot"}`，与 Environment 的观测同构 |
+| POST | `/action` | 请求体就是一个 action payload，字段见第 3 节 |
+| POST | `/stop` | 立即中止当前动作，底盘速度归零 |
+
+```bash
+curl -s localhost:8090/state | head -c 200
+curl -s -X POST localhost:8090/action -H 'Content-Type: application/json' \
+  -d '{"primitive":"tool","group":"left_arm","axis":0,"delta":0.002,"speed":0.01,"segments":2}'
+curl -s -X POST localhost:8090/stop
+```
+
+- 同一时刻只跑一个动作：忙的时候新来的 `POST /action` 立刻返回 **409**，不排队、不抢断。
+- 参数不合法 → **400**，原因在 `error` 字段；SDK 侧失败 → **502**；未知路径 → **404**。
+- 请求体上限 64 KB。接口没有鉴权，所以默认只绑回环地址；要对局域网开放请自己加防火墙规则。
+- 同步实现，一次动作占一个线程，不要当高并发网关用。
+
+## 3. Action 规范
 
 所有量都是国际单位：米、弧度、秒。`Action.payload` 里必须有 `primitive`。
 
@@ -75,7 +132,7 @@ right gripper width       0.0200    0.0200 m  PASS
   `delta 超出可执行行程`，而不是偷偷加速。这时请在策略侧把动作拆成更多 chunk。
 - 平移用「工具自身坐标」，不是机身坐标：夹爪朝下时「前」是夹爪自己的前方。
 
-## 3. 装进 RoboTenon
+## 4. 装进 RoboTenon
 
 ```bash
 # 在 RoboTenon 仓库根目录，用它的 Python 3.10 环境
@@ -109,7 +166,7 @@ python -m pip install -e extensions/robots/galbot_g1
 
 `Tenon run` 的具体参数以 `Tenon run --help` 为准，本扩展不改变 CLI。
 
-## 4. 真机运行的两种架构
+## 5. 真机运行的两种架构
 
 RoboTenon 要求 Python 3.10+，而 Galbot 镜像里是 3.8，所以要先选路线。
 
@@ -142,7 +199,7 @@ asyncio.run(main())
 客户端侧在 `bodies.json` 里把 `name` 指到 `ipc` / `uds` 并提供 socket 路径即可。
 本扩展的 `galbot_g1` 包本身兼容 3.8（`requires-python = ">=3.8"`），所以两条路线共用同一份代码。
 
-## 5. 观测
+## 6. 观测
 
 `EnvironmentAdapter.observe()` 返回 `EnvironmentFeedback`：
 
@@ -156,7 +213,7 @@ asyncio.run(main())
 需要像素的 Tool 直接读 `driver.frames.get(index)["data"]`，并且必须先看 `fresh`，
 过期帧不要当有效观测用。
 
-## 6. 时长与超时（最容易踩的一条）
+## 7. 时长与超时（最容易踩的一条）
 
 | 参数 | 位置 | 取值建议 |
 |---|---|---|
@@ -165,7 +222,7 @@ asyncio.run(main())
 | `driver_timeout_s` | Body 内部，已设为 `max(8, 2*period_s)` | 低于 8 s 时，SDK 本身慢一点就会被判超时 |
 | `control_rate_hz` | 固定 20 | 与控制台的 20 Hz 按压节奏一致 |
 
-## 7. 已知限制
+## 8. 已知限制
 
 1. **假机器人不等于真机**：它验证接口与运动学，不验证动力学、碰撞、负载、相机画质。
 2. **腰部「升降」会带一点前后位移**：走的是单关节（`leg` 的升降链），真机实测躯干会轻微前后变化。
@@ -180,9 +237,9 @@ asyncio.run(main())
 6. **不要 kill 机器人上的 launcher 子进程**（`robot_state_publish` / 相机采集 / `swallows`）。
    实测会让整机锁进 `ABNORMAL_MODE`，只能断电池恢复。详见原控制台的 skill 文档。
 
-## 8. 验收清单
+## 9. 验收清单
 
-1. `python -m unittest discover -s tests` 16 项全过。
+1. `python -m unittest discover -s tests` 22 项全过。
 2. `python -m galbot_g1.smoke --fake` 5/5。
 3. 真机：`python -m galbot_g1.smoke --endpoint 192.168.1.88`，确认
    - 工具平移与请求值偏差 < 2.5 mm；
@@ -193,7 +250,7 @@ asyncio.run(main())
    `observation.state.joints_rad` 四组都有值，四路相机 `fresh=true`。
 5. 中断：动作执行中调用 `interrupt`，应在当前段结束后停止，底盘速度归零。
 
-## 9. 故障对照
+## 10. 故障对照
 
 | 现象 | 原因 / 处理 |
 |---|---|
@@ -203,10 +260,10 @@ asyncio.run(main())
 | `找不到 URDF` | `urdf_path` 只存在于机器人镜像；本地只能用 `--fake` |
 | `mode=ABNORMAL_MODE` | 整机没进工作模式，关节数据为空；断电重启，见上文限制 6 |
 | 相机 `fresh=false` | USB 掉线或带宽不足；先 `lsusb` 看有两台 `8086:0b5b` 没有 |
-| 动作被 `deadline_exceeded` | `max_duration_ms` 太小，按第 6 节调大 |
+| 动作被 `deadline_exceeded` | `max_duration_ms` 太小，按第 7 节调大 |
 | `关节数据不可用` | 整机 bringup 未完成，不是本扩展的问题 |
 
-## 10. 与旧控制台的关系
+## 11. 与旧控制台的关系
 
 原来的单屏控制台（`server.py` + `hold.py` + `jog.py` + `app.js`）保持独立可用，直接驱动真机，
 常用于手动摆位和排查。两者共用同一套运动学，但**不要同时运行**（SDK 单连接）。
@@ -221,8 +278,20 @@ asyncio.run(main())
 | `/state` 聚合 | `driver.snapshot()` → `EnvironmentFeedback` |
 | 四路相机线程 | `robotio.FrameCache` |
 
-## 11. 许可
+## 12. 随包文档（skills）
+
+`skills/` 下有两份给 AI 助手/人看的作业文档，内容和本扩展一起交付：
+
+| 文件 | 面向 | 内容 |
+|---|---|---|
+| `skills/g1-console/SKILL.md` | 维护者 | 架构与拓扑、部署与回归脚本、运动参数、平台故障（`ABNORMAL_MODE`、相机掉线）处理 |
+| `skills/g1-console-user/SKILL.md` | 操作者 | 页面怎么用、每个按钮的含义、速度与按压模型、读数怎么看、按了不动先查什么 |
+
+两份文档里出现的 `<控制台源码目录>` / `<工作目录>` 指随 `g1-web-console.zip` 交付的那套控制台源码
+（`app.js` / `index.html` / `server.py` / `hold.py` / `jog.py`），**不在本仓库内**，按你的实际部署位置替换即可。
+机器人端路径 `~/g1-web/` 是控制台在机器人上的运行目录，可以直接照用。
+
+## 13. 许可
 
 RoboTenon 主仓库当前**没有声明开源许可**（GitHub API 返回 `license: null`，即默认保留所有权利）。
-在许可明确之前：不要向上游提 PR，也不要把它的代码复制进本项目。
-本扩展按「独立包」的方式引用它，不包含它的任何代码。
+本扩展以「独立包」方式引用它，不包含它的任何代码；不要把它仓库里的代码复制进来。
