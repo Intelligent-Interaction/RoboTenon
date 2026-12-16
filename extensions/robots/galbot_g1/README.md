@@ -127,6 +127,8 @@ ssh -o BatchMode=yes galbot@192.168.1.88 \
 
 - 服务端只放行来源 `192.168.1.99`，同时核对 `Host` 与 `Origin`；换电脑要改 `console/server.py` 顶部的 `CLIENT` 常量。
 - 机器人自带 `python3`（3.8）加 `numpy` 就能跑，SDK 由 `setup_galbo_env.sh` 提供，不要引入新依赖。
+- **必须平铺到 `~/g1-web/`**：`console/server.py` 用相对路径读 `Path('index.html')` / `Path('app.js')`，
+  服务单元也以 `~/g1-web` 为工作目录；把 `console/` 整个目录拷成 `~/g1-web/console/` 会起不来。
 - 按住即动、松开即停：没有解锁流程，`Esc`、移出按钮、失焦都会立刻停，「■ 停止」优先于一切按压。
 - 服务是 user 级（`systemctl --user`），不要用 `sudo systemctl` 管它。
 - 想先离线看界面：`python3 console/docs/mock_server.py --port 8123` 然后开 `http://127.0.0.1:8123/`。
