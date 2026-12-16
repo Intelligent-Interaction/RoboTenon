@@ -12,7 +12,7 @@
 ## 目录
 
 ```
-extensions/robots/galbot_g1/
+extensions/robots/skydive_anything/galbot_g1/
 ├── pyproject.toml
 ├── README.md                     ← 本文件
 ├── galbot_g1/
@@ -50,7 +50,7 @@ extensions/robots/galbot_g1/
 ## 1. 先跑最小验证（不需要框架，不需要硬件）
 
 ```bash
-cd extensions/robots/galbot_g1
+cd extensions/robots/skydive_anything/galbot_g1
 python -m unittest discover -s tests -v     # 22 项
 python -m galbot_g1.smoke --fake            # 5 项检查
 ```
@@ -142,7 +142,7 @@ ssh -o BatchMode=yes galbot@192.168.1.88 \
 只装了 `numpy` 就能用，适合脚本、自动化，或把 G1 挂到别的框架上。
 
 ```bash
-cd extensions/robots/galbot_g1
+cd extensions/robots/skydive_anything/galbot_g1
 python -m pip install -e .        # 得到 galbot-g1 命令；不装也能用 python -m galbot_g1
 ```
 
@@ -212,7 +212,7 @@ curl -s -X POST localhost:8090/stop
 ```bash
 # 在 RoboTenon 仓库根目录，用它的 Python 3.10 环境
 python -m pip install -e .
-python -m pip install -e extensions/robots/galbot_g1
+python -m pip install -e extensions/robots/skydive_anything/galbot_g1
 ```
 
 把两个配置里的字段合并进你的运行配置（文件名是框架文档里的 `body_configs.json` / `envs_configs.json`）：
@@ -370,8 +370,11 @@ asyncio.run(main())
 
 | | 本仓库 | 压缩包 |
 |---|---|---|
-| 控制台源码 | `extensions/robots/galbot_g1/console/` | `skydive/` 根目录 |
-| skills | `extensions/robots/galbot_g1/skills/` | `skydive/.trae/skills/` |
+| 控制台源码 | `extensions/robots/skydive_anything/galbot_g1/console/` | `skydive/` 根目录 + `skydive/extensions/robots/skydive_anything/galbot_g1/console/` |
+| skills | `extensions/robots/skydive_anything/galbot_g1/skills/` | `skydive/.trae/skills/` + `skydive/extensions/robots/skydive_anything/galbot_g1/skills/` |
+
+压缩包里两份内容完全相同（`diff -r` 无差异）：根目录与 `.trae/` 那份直接用于部署和 AI 助手读取，
+扩展目录那份随扩展一起发布。改代码后按上表两边对齐。
 
 ## 13. 许可
 

@@ -3,7 +3,7 @@
 They run with no SDK and no framework: ``robotenon`` is replaced by a stub for
 the registration test, and everything else goes through FakeRobotIO.
 
-    cd extensions/robots/galbot_g1
+    cd extensions/robots/skydive_anything/galbot_g1
     python -m unittest discover -s tests -v
 """
 from __future__ import annotations

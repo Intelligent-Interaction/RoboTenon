@@ -286,13 +286,13 @@ ssh -o BatchMode=yes galbot@192.168.1.88 \
 
 ## 12. 与 RoboTenon 扩展的关系
 
-`extensions/robots/galbot_g1/` 是把同一套运动内核包成 RoboTenon 站点扩展的产物
+`extensions/robots/skydive_anything/galbot_g1/` 是把同一套运动内核包成 RoboTenon 站点扩展的产物
 （Body driver + EnvironmentAdapter），**不动主控制台代码**，两者共用运动学但不要同时运行（SDK 单连接）。
 改运动算法时两边都要同步：`kin.py` 对应本目录的 `server.solve()`，`driver.py` 对应 `hold.Hold/JointHold/BaseHold`。
 那套扩展的验收命令：
 
 ```bash
-cd extensions/robots/galbot_g1
+cd extensions/robots/skydive_anything/galbot_g1
 python3 -m unittest discover -s tests     # 22 项，无需硬件
 python3 -m galbot_g1.smoke --fake         # 5 项检查
 ```
